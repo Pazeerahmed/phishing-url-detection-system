@@ -21,6 +21,8 @@ def test_detector():
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("VERCEL", raising=False)
     monkeypatch.setattr(module, "DB_PATH", tmp_path / "test.sqlite3")
     return module.create_app({"TESTING": True, "SECRET_KEY": "test-key"}).test_client()
 

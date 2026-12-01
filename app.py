@@ -2,6 +2,8 @@
 import os
 import secrets
 import sqlite3
+from contextlib import contextmanager
+from phishguard.database import connect, initialize, DatabaseError, IntegrityError
 from datetime import datetime, timezone
 from pathlib import Path
 from flask import Flask, flash, redirect, render_template, request, session, url_for
@@ -10,31 +12,31 @@ from phishguard.detector import analyze
 
 DB_PATH = Path(os.environ.get("PHISHGUARD_DB", str(Path(__file__).resolve().parent / "instance" / "phishguard.sqlite3")))
 
+@contextmanager
 def database():
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(DB_PATH)
-    con.row_factory = sqlite3.Row
-    return con
+    with connect(DB_PATH, os.environ.get("DATABASE_URL")) as con:
+        yield con
 
 def create_app(test_config=None):
     app = Flask(__name__)
+    cloud = os.environ.get("VERCEL") == "1"
+    if cloud and (not os.environ.get("DATABASE_URL") or len(os.environ.get("SECRET_KEY", "")) < 32):
+        raise RuntimeError("Configure DATABASE_URL and a strong SECRET_KEY on Vercel.")
     app.config.update(SECRET_KEY=os.environ.get("SECRET_KEY") or os.urandom(32),
                       MAX_CONTENT_LENGTH=16384, SESSION_COOKIE_HTTPONLY=True,
-                      SESSION_COOKIE_SAMESITE="Lax")
+                      SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=cloud)
     if test_config:
         app.config.update(test_config)
-    with database() as con:
-        con.executescript("""
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL,
-                password_hash TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS scans (
-                id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, url TEXT NOT NULL,
-                risk_score INTEGER NOT NULL, classification TEXT NOT NULL,
-                scanned_at TEXT NOT NULL, FOREIGN KEY(user_id) REFERENCES users(id)
-            );
-        """)
+    # Cloud schema is initialized explicitly before deployment.
+    if not cloud:
+        with database() as con:
+            initialize(con)
+
+    @app.errorhandler(DatabaseError[0])
+    @app.errorhandler(DatabaseError[1])
+    def database_error(exc):
+        app.logger.error("Database operation failed: %s", type(exc).__name__)
+        return "Database temporarily unavailable. Please try again later.", 503
 
     @app.before_request
     def csrf_setup():
@@ -101,7 +103,7 @@ def create_app(test_config=None):
                         con.commit()
                     flash("Account created. Please log in.", "success")
                     return redirect(url_for("login"))
-                except sqlite3.IntegrityError:
+                except IntegrityError:
                     flash("That username is unavailable.", "error")
         return render_template("auth.html", action="register")
 
@@ -142,4 +144,4 @@ def create_app(test_config=None):
 
 app = create_app()
 if __name__ == "__main__":
-    app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1" and not os.environ.get("VERCEL"))
