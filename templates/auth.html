@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% block title %}{{ action|capitalize }} • PhishGuard{% endblock %}{% block content %}
+<section class="auth card"><h1>{{ 'Create an account' if action == 'register' else 'Welcome back' }}</h1>
+<p class="muted">Sign in to manage your URL scan history.</p><form method="post">
+<input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+<label for="username">Username</label><input id="username" name="username" minlength="3" maxlength="32" autocomplete="username" required>
+<label for="password">Password</label><input type="password" id="password" name="password" {% if action == 'register' %}minlength="12" autocomplete="new-password"{% else %}autocomplete="current-password"{% endif %} required>
+<button type="submit">{{ 'Create account' if action == 'register' else 'Log in' }}</button></form>
+<p class="muted">{% if action == 'register' %}Already registered? <a href="{{ url_for('login') }}">Log in</a>{% else %}
+New here? <a href="{{ url_for('register') }}">Create an account</a>{% endif %}</p></section>{% endblock %}

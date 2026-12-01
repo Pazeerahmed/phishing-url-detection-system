@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block title %}Scan History • PhishGuard{% endblock %}{% block content %}
+<section class="history"><h1>Your recent scans</h1><p class="muted">Your latest 50 scans, stored in SQLite.</p>
+<div class="tablewrap"><table><thead><tr><th>URL</th><th>Result</th><th>Score</th><th>Scanned at (UTC)</th></tr></thead>
+<tbody>{% for scan in scans %}<tr><td class="urltext">{{ scan.url }}</td><td>{{ scan.classification }}</td>
+<td>{{ scan.risk_score }}/100</td><td>{{ scan.scanned_at[:19] }}</td></tr>{% else %}
+<tr><td colspan="4">No scans yet. <a href="{{ url_for('index') }}">Scan a URL</a>.</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}

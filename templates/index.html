@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% block title %}Scan a URL • PhishGuard{% endblock %}{% block content %}
+<section class="hero"><p class="eyebrow">URL SECURITY ANALYSIS</p><h1>Check links before you click.</h1>
+<p class="lead">Analyze suspicious URL patterns without opening the website. PhishGuard provides an educational risk estimate and explains the signals it finds.</p>
+<form action="{{ url_for('scan') }}" method="post" class="scanform"><input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+<label for="url">Website URL</label><div class="inputrow"><input id="url" name="url" type="text" maxlength="2048" placeholder="https://example.com/login" required><button type="submit">Analyze URL</button></div></form></section>
+{% if result %}<section class="result"><div class="resulthead"><div><p class="eyebrow">SCAN RESULT</p><h2>{{ result.classification }}</h2></div>
+<span class="score {{ 'danger' if result.risk_score >= 50 else 'low' }}">{{ result.risk_score }}/100</span></div>
+<div class="meter" role="progressbar" aria-valuenow="{{ result.risk_score }}" aria-valuemin="0" aria-valuemax="100" aria-label="Risk estimate"><div class="bar {{ 'danger' if result.risk_score >= 50 else 'low' }}" style="width:{{ result.risk_score }}%"></div></div>
+<p class="urltext">{{ result.url }}</p><p><strong>Method:</strong> {{ 'Trained ML model' if result.method == 'machine_learning' else 'Heuristic baseline (no trained model installed)' }}</p>
+<h3>Observed signals</h3>{% if result.reasons %}<ul>{% for reason in result.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% else %}<p>No suspicious lexical signals found by the baseline checklist.</p>{% endif %}
+<p class="caution">{{ result.disclaimer }}</p></section>{% endif %}
+<div class="cards"><article class="card"><span>🔒</span><h3>Privacy first</h3><p>Links are not opened or fetched.</p></article>
+<article class="card"><span>📊</span><h3>Explainable signals</h3><p>Understand which URL patterns increase concern.</p></article>
+<article class="card"><span>🕒</span><h3>Scan history</h3><p>Registered users can review recent scans.</p></article></div>{% endblock %}
